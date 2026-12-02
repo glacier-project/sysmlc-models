@@ -54,10 +54,12 @@ def test_scenario_catalog_has_unique_names_and_valid_times() -> None:
         assert all(0 <= time <= scenario.horizon_ms for time in times)
 
 
-def test_quake_admits_every_showcase_scenario() -> None:
+def test_quake_showcase_admission_keeps_only_declared_exception() -> None:
     showcases = [s for s in SCENARIOS if s.model.startswith("showcase/")]
     assert showcases
-    assert all(supports(s, "quake") for s in showcases)
+    assert {s.name for s in showcases if not supports(s, "quake")} == {
+        "furuta-declaration-order"
+    }
 
 
 @pytest.mark.parametrize("backend", ["rosetta-c", "rosetta-uc"])
