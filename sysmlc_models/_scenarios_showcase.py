@@ -88,7 +88,7 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
         ),
         ticks_ms=(3999, 4000),
         inputs=(Input(5000, "PedestrianRequest"),),
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
     ),
     Scenario(
         "stopwatch-start-stop",
@@ -113,7 +113,9 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
         "Thermostat::ThermostatBehavior",
         20000,
         (),
-        backends=("rosetta", "quake"),
+        # Both modes sample temperature on a one-second self-transition.
+        ticks_ms=tuple(range(1000, 20001, 1000)),
+        backends=("rosetta", "quake", "statix"),
         milestones=(
             Milestone("heating", 0, 0),
             Milestone("idle", 5000, 5000),
@@ -126,9 +128,10 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
         "Thermostat::ThermostatBehavior",
         11500,
         (),
+        ticks_ms=tuple(range(1000, 11001, 1000)),
         states=(*("heating" for _ in range(9)), "idle", "idle", "idle", "idle"),
         overrides=(("setpoint", 23.0), ("hysteresis", 1.0)),
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
     ),
     Scenario(
         "thermostat-invalid-setpoint",
@@ -182,13 +185,35 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             Entry(5400, "ready"),
             Entry(7000, "done"),
         ),
+        # Homing advances every 300 ms after PowerOn. Each piece loads
+        # for 500 ms, then coolant/spindle/watch timers run concurrently
+        # for 1100/1200/1300 ms; unloading takes another 300 ms.
+        ticks_ms=(
+            400,
+            700,
+            1000,
+            1700,
+            1800,
+            1900,
+            2800,
+            2900,
+            3000,
+            3300,
+            3800,
+            3900,
+            4000,
+            4900,
+            5000,
+            5100,
+            5400,
+        ),
         inputs=(
             Input(100, "PowerOn"),
             Input(1200, "StartBatch"),
             Input(7000, "Shutdown"),
         ),
         overrides=(("batchSize", 2),),
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
         concurrent_entries=True,
         parallel_regions=_WORKCELL_REGIONS,
     ),
@@ -241,9 +266,12 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             Entry(7200, "draining"),
             Entry(7200, "done"),
         ),
+        # Filling/heating/cooling/draining sample every second. Agitation
+        # takes 1500 + 1000 ms, alongside the 3000 ms watchdog window.
+        ticks_ms=(1200, 2200, 3700, 4700, 5200, 6200, 7200),
         inputs=(Input(200, "StartRecipe"),),
         overrides=_RECIPE_VALUES,
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
         concurrent_entries=True,
         parallel_regions=_REACTOR_REGIONS,
     ),
@@ -352,8 +380,11 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             Entry(5100, "opening::done"),
             Entry(5100, "open"),
         ),
+        # Securing takes 400 + 400 + 700 ms; the bell cycles for
+        # 1000 + 500 ms. TrainPassed starts the 700 + 400 ms opening.
+        ticks_ms=(700, 1100, 1800, 2800, 3300, 4700, 5100),
         inputs=(Input(300, "TrainApproaching"), Input(4000, "TrainPassed")),
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
         concurrent_entries=True,
         parallel_regions=_CROSSING_REGIONS,
     ),

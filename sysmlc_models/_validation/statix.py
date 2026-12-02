@@ -25,6 +25,8 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
 
     Runner trace lines precede each command's status line. The corresponding
     command supplies their time; Statix timers fire when that tick is posted.
+    At each time through the inclusive horizon, the tick precedes inputs;
+    equal-time inputs retain their declaration order.
 
     Args:
         scenario: The model execution contract to verify.
@@ -52,6 +54,8 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
     arguments: list[str] = []
     command_times = [0]
     for time_ms in times:
+        if time_ms > scenario.horizon_ms:
+            break
         if program.has_timer:
             arguments.extend(("--tick", str(time_ms)))
             command_times.append(time_ms)
