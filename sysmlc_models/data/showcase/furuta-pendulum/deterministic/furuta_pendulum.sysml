@@ -1,6 +1,5 @@
-// Deterministic Furuta variant. It differs from the sibling nondeterministic
-// model in its monitor and its complementary controller guards, which ensure exactly
-// one transition is enabled per reading.
+// Deterministic Furuta variant with an arm reference captured at hand-off.
+// Complementary guards ensure exactly one transition is enabled per reading.
 // SysML leaves the selection among same-source enabled transitions undefined,
 // so the nondeterministic model runs only under LF's extra-spec declaration-order
 // priority; these guards encode that same priority explicitly, making the
@@ -50,7 +49,7 @@ package FurutaPendulum {
     calc def step             { in x : PendulumState; in u : Real; in dt : Real; return : PendulumState; }
     calc def swingup_torque   { in r : AngleReading; return : Real; }
     calc def catch_torque     { in r : AngleReading; return : Real; }
-    calc def stabilize_torque { in r : AngleReading; return : Real; }
+    calc def stabilize_at_reference { in r : AngleReading; in phi0 : Real; return : Real; }
     calc def restrict_angle   { in theta : Real; return : Real; }
 
     // -----------------------------------------------------------------------
@@ -109,13 +108,14 @@ package FurutaPendulum {
     // (in the incoming transition effect) from the Control send (in entry),
     // since a single transition may carry only one do-action.
     //
-    // Guard thresholds (from furuta_physics.py constants):
+    // Guard thresholds:
     //   REGION1 = 0.1   (|theta| < 0.1  → leave swingUp, enter catching)
     //   MAX_SPEED = 0.05 (|d_phi| < 0.05 → leave catching, enter stabilizing)
-    //   REGION2 = 0.2   (|theta| > 0.2  → leave stabilizing, re-enter swingUp)
+    //   Stabilizing recovery threshold = 0.2 rad (catching uses 0.2 rad)
     // -----------------------------------------------------------------------
     state def PendulumController {
         attribute u : Real := 0.0;
+        attribute armReference : Real := 0.0;
         port armPort;
         port statusPort;
 
@@ -147,9 +147,9 @@ package FurutaPendulum {
         state sendCatching {
             entry send new Control(u) via armPort;
         }
-        // catching → sendCatchingToStabilizing (guard: balanced; Balanced sent in transition do)
+        // Capture the arm reference, announce Balanced, then send the held torque.
         state sendCatchingToStabilizing {
-            entry send new Control(u) via armPort;
+            entry send new Balanced() via statusPort;
         }
         // catching → sendCatchingToSwingUp (guard: pendulum dropped)
         state sendCatchingToSwingUp {
@@ -187,13 +187,15 @@ package FurutaPendulum {
         // =================================================================
         // catching transitions
         // =================================================================
-        // Guard: arm nearly stopped → announce Balanced (do), send u (entry), switch to stabilizing
+        // Guard: arm nearly stopped → remember its angle before announcing the hand-off.
         transition first catching
             accept r : AngleReading via armPort
             if abs(r.d_phi) < 0.05
-            do send new Balanced() via statusPort
+            do assign armReference := r.phi
             then sendCatchingToStabilizing;
-        transition first sendCatchingToStabilizing then stabilizing;
+        transition first sendCatchingToStabilizing
+            do send new Control(u) via armPort
+            then stabilizing;
 
         // Guard: pendulum dropped, and arm not yet stopped so this yields
         // to the transition above → send u, back to swing-up
@@ -228,7 +230,7 @@ package FurutaPendulum {
         transition first stabilizing
             accept r : AngleReading via armPort
             if abs(r.theta) <= 0.2
-            do assign u := FurutaPendulum::stabilize_torque(r)
+            do assign u := FurutaPendulum::stabilize_at_reference(r, armReference)
             then sendStabilizing;
         transition first sendStabilizing then stabilizing;
     }

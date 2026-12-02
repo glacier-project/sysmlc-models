@@ -302,3 +302,8 @@ def stabilize_torque(r: AngleReading, phi0: float = PHI0) -> float:
     return -1.0 * (
         th * SI1 + r.d_theta * SI2 + (r.phi - phi0) * SI3 + r.d_phi * SI4
     )
+
+
+def stabilize_at_reference(r: AngleReading, phi0: float) -> float:
+    """Apply the balance law about the arm position captured at hand-off."""
+    return stabilize_torque(r, phi0)

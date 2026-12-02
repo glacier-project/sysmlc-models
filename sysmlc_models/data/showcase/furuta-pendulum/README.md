@@ -12,9 +12,13 @@ The nondeterministic variant intentionally has overlapping same-source
 transitions. LF gives those reactions declaration-order priority, whereas
 SysML does not define that tie-break. The deterministic variant encodes the
 same priority with complementary guards, so at most one transition accepts a
-reading. The deterministic monitor requires five continuous seconds in
-stabilizing after the first Balanced event, failing if the pendulum crosses
-the controller's recovery threshold during that interval.
+reading.
+
+The deterministic controller stores the arm position on the transition from
+catching to stabilizing and balances about that position. The recovery guard
+in stabilizing is 0.2 rad. Its monitor requires five continuous seconds in
+stabilizing after the first Balanced event. The declaration-order variant
+retains its fixed arm reference and stops on the original hand-off.
 
 `furuta_physics.py` is backend-neutral. It reconstructs `type(x)` rather than
 importing a backend-specific companion module, so the same file works with
