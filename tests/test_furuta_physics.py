@@ -95,6 +95,14 @@ def test_stabilizer_holds_inverted_equilibrium(
     assert abs(physics_module.restrict_angle(state.theta)) < 0.05
 
 
+def test_stabilizer_balances_at_captured_arm_angle(
+    physics_module: ModuleType,
+) -> None:
+    reading = AngleReading(0.0, 0.0, -7.0, 0.0)
+    assert physics_module.stabilize_at_reference(reading, -7.0) == 0.0
+    assert physics_module.stabilize_at_reference(reading, 0.0) != 0.0
+
+
 def test_swingup_adds_energy(physics_module: ModuleType) -> None:
     state = PendulumState(math.pi, 0.0, 0.0, 0.0)
     for _ in range(500):

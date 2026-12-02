@@ -14,11 +14,10 @@ SysML does not define that tie-break. The deterministic variant encodes the
 same priority with complementary guards, so at most one transition accepts a
 reading.
 
-The deterministic controller stores the arm position on the transition from
-catching to stabilizing and balances about that position. The recovery guard
-in stabilizing is 0.2 rad. Its monitor requires five continuous seconds in
-stabilizing after the first Balanced event. The declaration-order variant
-retains its fixed arm reference and stops on the original hand-off.
+Both controllers capture the arm angle at hand-off and balance about that
+position. The monitor starts a five-second timer on `Balanced`. If the
+pendulum crosses the 0.2 rad recovery threshold during the hold, the
+controller sends `BalanceLost` and the run fails.
 
 `furuta_physics.py` is backend-neutral. It reconstructs `type(x)` rather than
 importing a backend-specific companion module, so the same file works with

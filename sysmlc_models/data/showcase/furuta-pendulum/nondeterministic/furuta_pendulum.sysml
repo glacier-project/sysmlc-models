@@ -35,8 +35,9 @@ package FurutaPendulum {
     // Signal: controller → simulator (arm torque).
     item def Control { attribute u : Real; }
 
-    // Signal: controller → monitor (balance achieved).
+    // Controller notifications mark the start and loss of upright capture.
     item def Balanced;
+    item def BalanceLost;
 
     // -----------------------------------------------------------------------
     // Pure functions implemented inline as Python textual representations.
@@ -178,9 +179,21 @@ package FurutaPendulum {
         rep impl language "Python"
             /*
              * def stabilize_torque(r):
+             *     return stabilize_at_reference(r, PHI0)
+             */
+    }
+
+    calc def stabilize_at_reference {
+        in r : AngleReading;
+        in phi0 : Real;
+        return : Real;
+
+        rep impl language "Python"
+            /*
+             * def stabilize_at_reference(r, phi0):
              *     th = restrict_angle(r.theta)
              *     return -1.0 * (
-             *         th * SI1 + r.d_theta * SI2 + (r.phi - PHI0) * SI3 + r.d_phi * SI4
+             *         th * SI1 + r.d_theta * SI2 + (r.phi - phi0) * SI3 + r.d_phi * SI4
              *     )
              */
     }
@@ -260,6 +273,7 @@ package FurutaPendulum {
     // -----------------------------------------------------------------------
     state def PendulumController {
         attribute u : Real := 0.0;
+        attribute armReference : Real := 0.0;
         port armPort;
         port statusPort;
 
@@ -291,9 +305,9 @@ package FurutaPendulum {
         state sendCatching {
             entry send new Control(u) via armPort;
         }
-        // catching → sendCatchingToStabilizing (guard: balanced; Balanced sent in transition do)
+        // Capture the arm reference, announce Balanced, then send the held torque.
         state sendCatchingToStabilizing {
-            entry send new Control(u) via armPort;
+            entry send new Balanced() via statusPort;
         }
         // catching → sendCatchingToSwingUp (guard: pendulum dropped)
         state sendCatchingToSwingUp {
@@ -329,13 +343,15 @@ package FurutaPendulum {
         // =================================================================
         // catching transitions
         // =================================================================
-        // Guard: arm nearly stopped → announce Balanced (do), send u (entry), switch to stabilizing
+        // Guard: arm nearly stopped → remember its angle before announcing the hand-off.
         transition first catching
             accept r : AngleReading via armPort
             if abs(r.d_phi) < 0.05
-            do send new Balanced() via statusPort
+            do assign armReference := r.phi
             then sendCatchingToStabilizing;
-        transition first sendCatchingToStabilizing then stabilizing;
+        transition first sendCatchingToStabilizing
+            do send new Control(u) via armPort
+            then stabilizing;
 
         // Guard: pendulum dropped → send u, back to swing-up
         transition first catching
@@ -358,22 +374,22 @@ package FurutaPendulum {
         transition first stabilizing
             accept r : AngleReading via armPort
             if abs(r.theta) > 0.2
+            do send new BalanceLost() via statusPort
             then sendStabilizingToSwingUp;
         transition first sendStabilizingToSwingUp then swingUp;
 
         // Default: compute stabilizing torque, send, stay in stabilizing
         transition first stabilizing
             accept r : AngleReading via armPort
-            do assign u := FurutaPendulum::stabilize_torque(r)
+            do assign u := FurutaPendulum::stabilize_at_reference(r, armReference)
             then sendStabilizing;
         transition first sendStabilizing then stabilizing;
     }
 
     // -----------------------------------------------------------------------
     // FurutaMonitor
-    // Waits for Balanced (verdict passes, exit 0) or times out (verdict := 1,
-    // constraint violated, exit 1).  15 s is generous for swing-up + catch +
-    // stabilize (reference LF model stabilizes within ~3 s).
+    // Require hand-off within 15 s and five continuous seconds in stabilizing.
+    // Loss of capture during that interval fails the scenario.
     // -----------------------------------------------------------------------
     state def FurutaMonitor {
         attribute verdict : Integer := 0;
@@ -383,11 +399,14 @@ package FurutaPendulum {
 
         entry; then waiting;
         state waiting;
+        state holding;
         state fail {
             entry assign verdict := 1;
         }
 
-        transition first waiting accept Balanced via statusPort then done;
+        transition first waiting accept Balanced via statusPort then holding;
+        transition first holding accept BalanceLost via statusPort then fail;
+        transition first holding accept after 5 [s] then done;
         transition first waiting accept after 15 [s] then fail;
         transition first fail then done;
     }
@@ -420,7 +439,7 @@ package FurutaPendulum {
         part mon  : Monitor;
         // AngleReading: sim→ctrl; Control: ctrl→sim (different names, no cycle)
         interface sim.armPort  to ctrl.armPort;
-        // Balanced: ctrl→mon
+        // Balanced and BalanceLost: ctrl→mon
         interface ctrl.statusPort to mon.statusPort;
     }
 }
