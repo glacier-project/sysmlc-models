@@ -9,6 +9,7 @@ furuta_pendulum_pendulum_state_t step(
     furuta_pendulum_pendulum_state_t x, double u, double dt);
 double swingup_torque(furuta_pendulum_angle_reading_t r);
 double catch_torque(furuta_pendulum_angle_reading_t r);
+double stabilize_at_reference(furuta_pendulum_angle_reading_t r, double phi0);
 double stabilize_torque(furuta_pendulum_angle_reading_t r);
 
 #endif /* FURUTA_PHYSICS_H */

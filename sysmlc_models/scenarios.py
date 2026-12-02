@@ -1,11 +1,30 @@
 """Model-owned execution expectations shared by target validation suites."""
 
+from dataclasses import replace
+
 from sysmlc_models._scenarios_showcase import SHOWCASE_SCENARIOS
 from sysmlc_models._scenarios_state import STATE_SCENARIOS
 from sysmlc_models.validation import Entry, Input, Milestone, Scenario
 
 _MICROWAVE_REGIONS = (
     ("cooking::heating::heater", "cooking::heating::turntable"),
+)
+
+_FURUTA = Scenario(
+    "furuta-closed-loop",
+    "showcase/furuta-pendulum/deterministic",
+    "FurutaPendulum::furutaSystem",
+    16000,
+    (),
+    backends=("quake", "rosetta"),
+    kind="part",
+    milestones=(
+        Milestone("ctrl::stabilizing", 0, 15000),
+        Milestone("mon::holding", 0, 15000),
+        Milestone("mon::done", 5000, 15000),
+    ),
+    forbidden_states=("mon::fail",),
+    support="showcase/furuta-pendulum/furuta_physics.py",
 )
 
 SCENARIOS: tuple[Scenario, ...] = (
@@ -98,20 +117,12 @@ SCENARIOS: tuple[Scenario, ...] = (
         concurrent_entries=True,
         parallel_regions=_MICROWAVE_REGIONS,
     ),
-    Scenario(
-        "furuta-closed-loop",
-        "showcase/furuta-pendulum/deterministic",
-        "FurutaPendulum::furutaSystem",
-        16000,
-        (),
-        backends=("quake", "rosetta"),
-        kind="part",
-        milestones=(
-            Milestone("ctrl::stabilizing", 0, 15000),
-            Milestone("mon::done", 0, 15000),
-        ),
-        forbidden_states=("mon::fail",),
-        support="showcase/furuta-pendulum/furuta_physics.py",
+    _FURUTA,
+    replace(
+        _FURUTA,
+        name="furuta-declaration-order",
+        model="showcase/furuta-pendulum/nondeterministic",
+        backends=("rosetta",),
     ),
     Scenario(
         "microwave-door-interrupt",

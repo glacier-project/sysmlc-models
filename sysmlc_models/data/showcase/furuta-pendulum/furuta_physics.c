@@ -122,9 +122,15 @@ double catch_torque(furuta_pendulum_angle_reading_t r)
     return -1.0 * (th * CI1 + r.d_theta * CI2 + (r.phi - PHI2) * CI3 + r.d_phi * CI4);
 }
 
-/* FurutaPendulum::stabilize_torque */
-double stabilize_torque(furuta_pendulum_angle_reading_t r)
+/* FurutaPendulum::stabilize_at_reference */
+double stabilize_at_reference(furuta_pendulum_angle_reading_t r, double phi0)
 {
     double th = restrict_angle(r.theta);
-    return -1.0 * (th * SI1 + r.d_theta * SI2 + (r.phi - PHI0) * SI3 + r.d_phi * SI4);
+    return -1.0 * (th * SI1 + r.d_theta * SI2 + (r.phi - phi0) * SI3 + r.d_phi * SI4);
+}
+
+/* Fixed-origin balance law used by the declaration-order showcase. */
+double stabilize_torque(furuta_pendulum_angle_reading_t r)
+{
+    return stabilize_at_reference(r, PHI0);
 }
