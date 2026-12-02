@@ -9,11 +9,13 @@ from typing import TYPE_CHECKING
 from sismic.clock import SimulatedClock
 from sismic.exceptions import InvariantError
 from sismic.interpreter import Interpreter
+from sismic.model import Event
 from sysmlc.sysml.foreign_artifact.base import ForeignArtifact
 from sysmlc.sysml.loading import load_model
 from sysmlc.sysml.queries import state_definitions
 from sysmlc_quake import payload_event
 from sysmlc_quake.builder import build_statechart_artifact
+from sysmlc_quake.coordinator import StopReason, run_to_quiescence
 from sysmlc_quake.runner import run_part_system
 
 from sysmlc_models._validation import constraint_violation, load
@@ -29,7 +31,7 @@ if TYPE_CHECKING:
 
 
 def run(scenario: Scenario, work_dir: Path) -> Result:
-    """Execute a manually clocked scenario and return runtime observations.
+    """Execute a scenario through its inclusive logical-time horizon.
 
     Args:
         scenario: The model execution contract to verify.
@@ -90,10 +92,7 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
         artifact.types_module.install()
     clock = SimulatedClock()
     interpreter = Interpreter(artifact.statechart, clock=clock)
-    times = sorted(
-        {0, scenario.horizon_ms, *scenario.ticks_ms}
-        | {event.time_ms for event in scenario.inputs}
-    )
+    times = sorted({0, scenario.horizon_ms, *scenario.ticks_ms})
     entries: list[Entry] = []
 
     def observe(event: MetaEvent) -> None:
@@ -103,18 +102,34 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
     interpreter.attach(observe)
     failure = None
     try:
+        for event in scenario.inputs:
+            payload = payload_event(
+                artifact.resolve_external(event.signal), dict(event.fields)
+            )
+            interpreter.queue(
+                Event(payload.name, delay=event.time_ms / 1000, **payload.data)
+            )
         for time_ms in times:
-            clock.time = time_ms / 1000
-            for event in scenario.inputs:
-                if event.time_ms == time_ms:
-                    interpreter.queue(
-                        payload_event(
-                            artifact.resolve_external(event.signal),
-                            dict(event.fields),
-                        )
-                    )
-            steps = interpreter.execute(max_steps=1000)
-            assert len(steps) < 1000, "scenario exhausted its macrostep limit"
+            if time_ms > scenario.horizon_ms:
+                break
+            _, reason = run_to_quiescence(
+                {"machine": interpreter},
+                clock,
+                until=time_ms / 1000,
+                max_steps=1000,
+            )
+            assert reason != StopReason.STEP_CAP, (
+                "scenario exhausted its macrostep limit"
+            )
+            if reason == StopReason.FINAL:
+                break
+            # The scheduler can reach a tick without evaluating its guards.
+            if reason == StopReason.TIME_BOUND or clock.time < time_ms / 1000:
+                clock.time = time_ms / 1000
+                steps = interpreter.execute(max_steps=1000)
+                assert len(steps) < 1000, (
+                    "scenario exhausted its macrostep limit"
+                )
     except InvariantError as error:
         matching = tuple(
             invariant
