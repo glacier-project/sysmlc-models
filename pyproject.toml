@@ -29,7 +29,8 @@ dev = [
 sysmlc = { git = "https://github.com/glacier-project/sysmlc-core", branch = "main" }
 sysmlc-quake = { git = "https://github.com/glacier-project/sysmlc-quake", branch = "main" }
 sysmlc-rosetta = { git = "https://github.com/glacier-project/sysmlc-rosetta", branch = "main" }
-sysmlc-statix = { git = "https://github.com/glacier-project/sysmlc-statix", branch = "main" }
+# Restore main and refresh the lock after Statix PR #28 merges.
+sysmlc-statix = { git = "https://github.com/glacier-project/sysmlc-statix", rev = "8bc6bbea92999a4320f72f5ee93cdcf17fea8999" }
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

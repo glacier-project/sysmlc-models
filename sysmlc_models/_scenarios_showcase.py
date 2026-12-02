@@ -150,8 +150,9 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
         "Thermostat::thermostatSystem",
         2000,
         (),
+        ticks_ms=(1000, 2000),
         kind="part",
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
         milestones=(Milestone("plant::heating", 0, 0),),
     ),
     Scenario(
@@ -428,8 +429,13 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             element,
             horizon,
             (),
+            ticks_ms=()
+            if name in {"vending-machine", "charging-station"}
+            else tuple(range(10, horizon + 1, 10)),
             kind="part",
-            backends=("rosetta", "quake"),
+            backends=("rosetta", "quake")
+            if name in {"vending-machine", "charging-station"}
+            else ("rosetta", "quake", "statix"),
             milestones=(Milestone("tb::done", 0, deadline),),
             forbidden_states=("tb::fail",),
         )
