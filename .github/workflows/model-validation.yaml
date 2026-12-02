@@ -50,7 +50,7 @@ jobs:
   models:
     name: Model scenarios (${{ matrix.backend }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.backend == 'rosetta-uc' && 20 || 10 }}
     strategy:
       fail-fast: false
       matrix:
