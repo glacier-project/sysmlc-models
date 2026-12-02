@@ -12,7 +12,9 @@ The nondeterministic variant intentionally has overlapping same-source
 transitions. LF gives those reactions declaration-order priority, whereas
 SysML does not define that tie-break. The deterministic variant encodes the
 same priority with complementary guards, so at most one transition accepts a
-reading.
+reading. The deterministic monitor requires five continuous seconds in
+stabilizing after the first Balanced event, failing if the pendulum crosses
+the controller's recovery threshold during that interval.
 
 `furuta_physics.py` is backend-neutral. It reconstructs `type(x)` rather than
 importing a backend-specific companion module, so the same file works with
@@ -24,7 +26,7 @@ Examples:
 ```bash
 sysmlc quake run showcase/furuta-pendulum/deterministic \
   --python showcase/furuta-pendulum/furuta_physics.py \
-  --until 2
+  --until 8 --max-steps 20000
 
 sysmlc rosetta build showcase/furuta-pendulum/nondeterministic \
   --fast --timeout "30 sec"

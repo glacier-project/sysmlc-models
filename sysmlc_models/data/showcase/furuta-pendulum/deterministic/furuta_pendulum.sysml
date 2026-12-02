@@ -1,5 +1,5 @@
 // Deterministic Furuta variant. It differs from the sibling nondeterministic
-// model only in the controller's complementary guards, which ensure exactly
+// model in its monitor and its complementary controller guards, which ensure exactly
 // one transition is enabled per reading.
 // SysML leaves the selection among same-source enabled transitions undefined,
 // so the nondeterministic model runs only under LF's extra-spec declaration-order
@@ -39,8 +39,9 @@ package FurutaPendulum {
     // Signal: controller → simulator (arm torque).
     item def Control { attribute u : Real; }
 
-    // Signal: controller → monitor (balance achieved).
+    // Controller notifications mark the start and loss of upright capture.
     item def Balanced;
+    item def BalanceLost;
 
     // -----------------------------------------------------------------------
     // External pure functions (backed by furuta_physics.py at run time).
@@ -218,6 +219,7 @@ package FurutaPendulum {
         transition first stabilizing
             accept r : AngleReading via armPort
             if abs(r.theta) > 0.2
+            do send new BalanceLost() via statusPort
             then sendStabilizingToSwingUp;
         transition first sendStabilizingToSwingUp then swingUp;
 
@@ -233,9 +235,8 @@ package FurutaPendulum {
 
     // -----------------------------------------------------------------------
     // FurutaMonitor
-    // Waits for Balanced (verdict passes, exit 0) or times out (verdict := 1,
-    // constraint violated, exit 1).  15 s is generous for swing-up + catch +
-    // stabilize (reference LF model stabilizes within ~3 s).
+    // Require hand-off within 15 s and five continuous seconds in stabilizing.
+    // Loss of capture during that interval fails the scenario.
     // -----------------------------------------------------------------------
     state def FurutaMonitor {
         attribute verdict : Integer := 0;
@@ -245,11 +246,14 @@ package FurutaPendulum {
 
         entry; then waiting;
         state waiting;
+        state holding;
         state fail {
             entry assign verdict := 1;
         }
 
-        transition first waiting accept Balanced via statusPort then done;
+        transition first waiting accept Balanced via statusPort then holding;
+        transition first holding accept BalanceLost via statusPort then fail;
+        transition first holding accept after 5 [s] then done;
         transition first waiting accept after 15 [s] then fail;
         transition first fail then done;
     }
