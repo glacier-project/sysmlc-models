@@ -71,8 +71,7 @@ def test_chained_timer_horizon(horizon: int, tmp_path: Path) -> None:
 def test_input_before_at_and_after_timer(
     stop_ms: int, elapsed: int, tmp_path: Path
 ) -> None:
-    # This records Sismic's internal-before-external dispatch at equal time,
-    # not a profile requirement that these occurrences form one cohort.
+    # Sismic dispatches due internal events before external inputs.
     entries = (Entry(0, "stopped"), Entry(100, "running"))
     if elapsed:
         entries += (Entry(1100, "running"),)

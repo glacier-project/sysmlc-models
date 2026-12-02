@@ -102,8 +102,6 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
     interpreter.attach(observe)
     failure = None
     try:
-        # Queue at time zero so delays are absolute scenario times. Keep
-        # declaration order for inputs scheduled at the same instant.
         for event in scenario.inputs:
             payload = payload_event(
                 artifact.resolve_external(event.signal), dict(event.fields)
@@ -125,9 +123,7 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
             )
             if reason == StopReason.FINAL:
                 break
-            # A bounded scheduler stop can leave the clock at the bound
-            # without executing there; a quiescent stop can leave it earlier.
-            # Explicit observations must still evaluate clock-based guards.
+            # The scheduler can reach a tick without evaluating its guards.
             if reason == StopReason.TIME_BOUND or clock.time < time_ms / 1000:
                 clock.time = time_ms / 1000
                 steps = interpreter.execute(max_steps=1000)
