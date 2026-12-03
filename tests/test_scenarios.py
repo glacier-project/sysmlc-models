@@ -12,7 +12,6 @@ from sysmlc_models.validation import (
     BACKENDS,
     ConstraintViolation,
     Entry,
-    Input,
     Milestone,
     Result,
     Scenario,
@@ -63,17 +62,19 @@ def test_quake_showcase_admission_keeps_only_declared_exception() -> None:
     }
 
 
-def test_statix_still_refuses_payload_fields(tmp_path: Path) -> None:
-    scenario = Scenario(
-        "payload",
-        "unused",
-        "Machine",
-        1000,
-        (),
-        inputs=(Input(100, "Signal", (("value", 1),)),),
-    )
-    with pytest.raises(ValueError, match="payload-free inputs"):
-        validate_scenario(scenario, "statix", tmp_path)
+def test_statix_admits_five_scalar_payload_showcases() -> None:
+    assert {
+        scenario.name
+        for scenario in SCENARIOS
+        if any(event.fields for event in scenario.inputs)
+        and supports(scenario, "statix")
+    } == {
+        "workcell-vibration-retry",
+        "batch-reactor-overpressure",
+        "charging-session-thermal-detour",
+        "charging-auth-exhaustion",
+        "level-crossing-fault-reset",
+    }
 
 
 def test_statix_admits_only_seven_original_showcase_parts() -> None:
