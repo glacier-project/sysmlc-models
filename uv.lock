@@ -602,7 +602,7 @@ requires-dist = [
     { name = "sysmlc", marker = "extra == 'validation-statix'", git = "https://github.com/glacier-project/sysmlc-core?branch=main" },
     { name = "sysmlc-quake", marker = "extra == 'validation-quake'", git = "https://github.com/glacier-project/sysmlc-quake?branch=main" },
     { name = "sysmlc-rosetta", marker = "extra == 'validation-rosetta'", git = "https://github.com/glacier-project/sysmlc-rosetta?branch=main" },
-    { name = "sysmlc-statix", marker = "extra == 'validation-statix'", git = "https://github.com/glacier-project/sysmlc-statix?rev=021900f1e5c1277bf954b0bbb4424d41f4ab1ffe" },
+    { name = "sysmlc-statix", marker = "extra == 'validation-statix'", git = "https://github.com/glacier-project/sysmlc-statix?branch=main" },
     { name = "tox", marker = "extra == 'dev'", specifier = ">=4.50.1,<5" },
     { name = "tox-uv", marker = "extra == 'dev'", specifier = ">=1.15,<2" },
 ]
@@ -630,7 +630,7 @@ dependencies = [
 [[package]]
 name = "sysmlc-statix"
 version = "0.0.0"
-source = { git = "https://github.com/glacier-project/sysmlc-statix?rev=021900f1e5c1277bf954b0bbb4424d41f4ab1ffe#021900f1e5c1277bf954b0bbb4424d41f4ab1ffe" }
+source = { git = "https://github.com/glacier-project/sysmlc-statix?branch=main#537c3859170b2eb9ce055c18e4ee546787f1f93f" }
 dependencies = [
     { name = "jinja2" },
     { name = "syside" },
