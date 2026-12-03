@@ -101,12 +101,11 @@ Empty signals retain their native payload-free dispatch.
 
 Statix part scenarios run the generated system API with an instance-aware
 entry observer, including initialization and routed deliveries. They require
-Statix's optional `SC_TRACE_ENTRY_HOOK` entry hook. The locked Statix revision
-provides enum payload metadata and typed routing for 26 original showcase contracts, including
-the vending payment and selection sequence and the vending and charging
-testbenches. The nine admitted systems retain their original milestones
-and forbidden states. Their explicit clock schedules cover the modeled
-deadlines. The Furuta part systems remain outside Statix admission.
+Statix's optional `SC_TRACE_ENTRY_HOOK` entry hook. Statix runs all 27
+original showcase contracts, including typed vending selections, routed
+charging messages and the deterministic Furuta pendulum. The ten admitted
+systems retain their original milestones and forbidden states. Their explicit
+clock schedules cover the modeled deadlines.
 
 Model PRs run a Quake/Rosetta/Statix matrix; each backend's existing native
 suite imports this catalog and invokes the same validator against that
@@ -130,10 +129,18 @@ satisfy that contract. The Rosetta matrix also retains the full showcase
 transition-trigger collision check. Shipped YAML configurations are checked
 against their documented neutral values in the compiler suite.
 
-The deterministic Furuta part also runs on Quake and Rosetta. Its monitor
-must complete within 15 logical seconds, and its failure state must never
-be entered. Small state-machine tests in the backend repositories verify
-their different policies for competing enabled transitions.
+The deterministic Furuta simulator integrates every 5 ms. Statix steps the
+composed system at each of those deadlines through 16 s. It binds the
+bundled C physics in strict mode with a Statix header for the simulator's
+state and controller's sensor reading. Rosetta C and reactor-uc use the same
+C source with Rosetta's header. Quake and Rosetta Python use the bundled
+Python implementation. On every target the monitor must hold balance for
+five continuous seconds and complete within 15 s. Losing balance during
+the hold enters its forbidden failure state. The separate declaration-order
+scenario runs only on Rosetta targets.
+
+Small state-machine tests in the backend repositories verify their different
+policies for competing enabled transitions.
 
 | Test responsibility                                           | Repository   |
 | ------------------------------------------------------------- | ------------ |

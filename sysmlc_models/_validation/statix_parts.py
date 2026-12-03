@@ -8,10 +8,12 @@ from typing import TYPE_CHECKING
 
 from sysmlc.backends.base import OutputOptions
 from sysmlc.semantics.statemachine.driver import StateMachineDriver
+from sysmlc.sysml.foreign_artifact.base import ForeignArtifact
 from sysmlc_statix.backend import StatixBackend
 from sysmlc_statix.serialize import emit_project_files
 
 from sysmlc_models._validation import _LeafPaths, command, load
+from sysmlc_models.catalog import model_file
 from sysmlc_models.validation import Entry, Result
 
 if TYPE_CHECKING:
@@ -29,6 +31,8 @@ def run_part(scenario: Scenario, work_dir: Path) -> Result:
     native system step ticks the parts and drains routed deliveries. The
     observer identifies instances by their runtime addresses, including
     entries during initialization and repeated uses of one behavior type.
+    For a scenario with external support, the C source sits beside the
+    Python file and its target-specific header sits in the statix directory.
 
     Args:
         scenario: The model execution contract to verify.
@@ -40,12 +44,22 @@ def run_part(scenario: Scenario, work_dir: Path) -> Result:
     Raises:
         ValueError: If model loading or system construction fails.
         AssertionError: If compilation, execution or observation fails.
-        OSError: If a native tool cannot be launched.
+        OSError: If a support file is missing or a native tool cannot launch.
         subprocess.TimeoutExpired: If a command exceeds its safety limit.
     """
     model, _ = load(scenario)
     backend = StatixBackend()
-    project = backend.build_part(model, scenario.element)
+    external: list[ForeignArtifact] = []
+    if scenario.support is not None:
+        source = model_file(scenario.support).with_suffix(".c")
+        header = source.parent / "statix" / f"{source.stem}.h"
+        external = [
+            ForeignArtifact(source, "c"),
+            ForeignArtifact(header, "c_h"),
+        ]
+    project = backend.build_part(
+        model, scenario.element, external=external, strict_extern=True
+    )
     system = project.system
     assert system is not None, "part builder returned no system"
     paths: set[str] = set()
