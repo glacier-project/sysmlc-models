@@ -83,6 +83,15 @@ generates); reactor-uc's compiler is the one built in the checkout that
 `REACTOR_UC_PATH` names (its `micromode` branch). Statix requires `cc` and CMake. Compiler-dependent checks require `SYSIDE_LICENSE_KEY`.
 Use a fresh work directory for each run to retain failed build artifacts.
 
+Statix uses the scenario's explicit `ticks_ms` clock updates, input times,
+and inclusive horizon at the default 1000 ticks per second. Declare each
+intermediate timer deadline needed by the run: a late tick fires a due timer
+at the posted time and starts subsequent durations there. The adapter posts
+the tick before inputs at the same time and preserves their declaration
+order; ticks and inputs beyond the horizon are ignored. Millisecond times
+need not fall on a sampling grid. Payload-bearing inputs remain unsupported
+by this runner.
+
 Model PRs run a Quake/Rosetta/Statix matrix; each backend's existing native
 suite imports this catalog and invokes the same validator against that
 backend. Unsupported scenarios are explicitly scoped in `backends`, such
