@@ -41,6 +41,10 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
         OSError: If a required native tool cannot be launched.
         subprocess.TimeoutExpired: If a command exceeds its safety limit.
     """
+    if scenario.kind == "part":
+        from sysmlc_models._validation.statix_parts import run_part
+
+        return run_part(scenario, work_dir)
     model, paths = load(scenario)
     program = build_statix(model, scenario.element)
     StatixBackend().write(program, OutputOptions(output_dir=work_dir))

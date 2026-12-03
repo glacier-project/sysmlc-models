@@ -76,6 +76,24 @@ def test_statix_still_refuses_payload_fields(tmp_path: Path) -> None:
         validate_scenario(scenario, "statix", tmp_path)
 
 
+def test_statix_admits_only_seven_original_showcase_parts() -> None:
+    assert {
+        scenario.name
+        for scenario in SCENARIOS
+        if scenario.kind == "part"
+        and scenario.model.startswith("showcase/")
+        and supports(scenario, "statix")
+    } == {
+        "thermostat-driverless-system",
+        "traffic-light-testbench",
+        "stopwatch-testbench",
+        "microwave-testbench",
+        "milling-workcell-testbench",
+        "batch-reactor-testbench",
+        "level-crossing-testbench",
+    }
+
+
 @pytest.mark.parametrize("backend", ["rosetta-c", "rosetta-uc"])
 def test_rosetta_targets_run_every_rosetta_scenario(backend: str) -> None:
     assert [s.name for s in SCENARIOS if supports(s, backend)] == [

@@ -92,6 +92,14 @@ order; ticks and inputs beyond the horizon are ignored. Millisecond times
 need not fall on a sampling grid. Payload-bearing inputs remain unsupported
 by this runner.
 
+Statix part scenarios run the generated system API with an instance-aware
+entry observer, including initialization and routed deliveries. They require
+Statix's optional `SC_TRACE_ENTRY_HOOK` entry hook.
+The seven admitted showcase systems retain their original testbench
+milestones and forbidden states. Their explicit clock schedules sample each
+modeled deadline; no extra ticks are inserted by the adapter. Vending,
+charging and Furuta part systems remain outside Statix admission.
+
 Model PRs run a Quake/Rosetta/Statix matrix; each backend's existing native
 suite imports this catalog and invokes the same validator against that
 backend. Unsupported scenarios are explicitly scoped in `backends`, such
