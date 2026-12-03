@@ -29,8 +29,8 @@ dev = [
 sysmlc = { git = "https://github.com/glacier-project/sysmlc-core", branch = "main" }
 sysmlc-quake = { git = "https://github.com/glacier-project/sysmlc-quake", branch = "main" }
 sysmlc-rosetta = { git = "https://github.com/glacier-project/sysmlc-rosetta", branch = "main" }
-# Restore main after the hook, ownership and escape fixes are merged there.
-sysmlc-statix = { git = "https://github.com/glacier-project/sysmlc-statix", rev = "a0b61905d2d2779e2e388ab4b65e8d69ea2d72a8" }
+# Restore main once it includes the entry hook, ownership, escape and typed routing/enum changes.
+sysmlc-statix = { git = "https://github.com/glacier-project/sysmlc-statix", rev = "e2ca5412594050a135a4aec64326663c0cdb95ee" }
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

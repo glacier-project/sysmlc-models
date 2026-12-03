@@ -5,14 +5,14 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
+import syside
 from sysmlc.codegen.structured import named_fields
-from sysmlc_statix.builder import _c_identifier
-from sysmlc_statix.serialize import _const, emit_files
+from sysmlc.sysml.queries import feature_value
+from sysmlc_statix.interface import interface_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    import syside
     from sysmlc_statix.program import CProgram
 
     from sysmlc_models.validation import Input, Scalar, Scenario
@@ -36,54 +36,99 @@ def _literal(value: Scalar, c_type: str) -> str:
     )
 
 
-def _source_field_type(field: syside.Feature) -> str:
-    """Map one unambiguous resolved standard scalar type to its native ABI."""
-    native_types = {
-        c_type
-        for definition in field.types.collect()
-        for name, c_type in (
-            ("Boolean", "bool"),
-            ("Integer", "int32_t"),
-            ("Real", "double"),
+def _field_literal(
+    program: CProgram, field: syside.Feature, value: Scalar
+) -> tuple[str, str]:
+    """Resolve the field's source type and encode its value in that ABI."""
+    types = field.types.collect()
+    specific = [t for t in types if all(t.conforms(other) for other in types)]
+    if len(specific) != 1:
+        raise ValueError(
+            f"ambiguous source payload type: {field.qualified_name}"
         )
-        if definition.matches_qualified_name(("ScalarValues", name))
-    }
-    if len(native_types) == 1:
-        return next(iter(native_types))
+    (definition,) = specific
+    if isinstance(definition, syside.EnumerationDefinition):
+        return _enum_literal(program, definition, value)
+    for name, c_type in (
+        ("Boolean", "bool"),
+        ("Integer", "int32_t"),
+        ("Real", "double"),
+    ):
+        if definition.matches_qualified_name(("ScalarValues", name)):
+            return c_type, _literal(value, c_type)
     raise ValueError(
-        f"unsupported source payload field type: {field.qualified_name}"
+        f"unsupported source payload type: {definition.qualified_name}"
     )
 
 
+def _enum_literal(
+    program: CProgram, definition: syside.EnumerationDefinition, value: Scalar
+) -> tuple[str, str]:
+    """Join a symbolic name or declared string value to its emitted constant."""
+    qn = str(definition.qualified_name)
+    enums = [enum for enum in program.enums if enum.source_qn == qn]
+    if (
+        len(enums) != 1
+        or sum(e.base == enums[0].base for e in program.enums) != 1
+    ):
+        raise ValueError(f"expected one emitted Statix enum for {qn}")
+    (enum,) = enums
+    members = []
+    for member in definition.enumerated_values.collect():
+        declared = feature_value(member)
+        if declared is None:
+            external = member.name
+        elif isinstance(declared, syside.LiteralString):
+            external = declared.value
+        else:
+            raise ValueError(f"unsupported host enum value for {qn}")
+        if isinstance(value, str) and value == external:
+            members.append(member.name)
+    if len(members) != 1:
+        raise ValueError(f"{value!r} does not identify one member of {qn}")
+    constants = [c for name, c in enum.constants if name == members[0]]
+    if len(constants) != 1 or enum.literals.count(constants[0]) != 1:
+        raise ValueError(
+            f"expected one emitted constant for {qn}::{members[0]}"
+        )
+    return f"{enum.base}_t", constants[0]
+
+
 def _dispatch(
-    program: CProgram, event: Input, definition: syside.Definition | None
+    program: CProgram, event: Input, definition: syside.Definition
 ) -> str:
     """Validate an input against emitted fields and render native dispatch.
 
-    Statix registers whole signal structs with its own identifier helper.
-    Use that exact helper and require a unique event name; do not infer a
-    type from a suffix or resolve qualified aliases. Only emitted payload
-    structs are admissible, so fields cannot silently disappear. The resolved
-    source definition supplies field identities and types independently of
-    the emitted schema; both field order and native types must agree.
+    Match emitted payload structs by source identity. The effective source
+    fields must agree with the emitted names, native types and order.
     """
-    if event.signal not in program.events:
+    events = interface_of(program).event_constants
+    if event.signal not in events:
         raise ValueError(f"unknown Statix input signal {event.signal!r}")
-    stem = _c_identifier(event.signal)
-    if sum(_c_identifier(name) == stem for name in program.events) != 1:
+    event_id = events[event.signal]
+    if sum(events[name] == event_id for name in program.events) != 1:
         raise ValueError(f"ambiguous Statix input signal {event.signal!r}")
-    c_type = f"{program.prefix}_{stem}_t"
-    event_id = _const(program.prefix, "EVENT", event.signal)
-    if c_type not in program.payload_struct_types:
+    if definition.name != event.signal:
+        raise ValueError(f"source signal mismatch for {event.signal!r}")
+    source_fields = named_fields(definition)
+    if not source_fields:
         if event.fields:
             raise ValueError(f"no emitted payload schema for {event.signal!r}")
         return f"status = {program.prefix}_post(&sm, {event_id});"
-    schemas = [s for s in program.context.structs if s.name == c_type]
-    if len(schemas) != 1:
-        raise ValueError(f"ambiguous payload schema for {event.signal!r}")
-    if definition is None:
-        raise ValueError(f"missing source payload schema for {event.signal!r}")
-    source_fields = named_fields(definition)
+    schemas = [
+        s
+        for s in program.context.structs
+        if s.source_qn == str(definition.qualified_name)
+        and s.name in program.payload_struct_types
+    ]
+    if (
+        len(schemas) != 1
+        or sum(s.name == schemas[0].name for s in program.context.structs) != 1
+    ):
+        raise ValueError(
+            f"expected one emitted payload schema for {definition.qualified_name}"
+        )
+    (schema,) = schemas
     fields = dict(event.fields)
     declared = {name for name, _ in source_fields}
     if len(fields) != len(event.fields) or set(fields) != declared:
@@ -91,22 +136,19 @@ def _dispatch(
             f"{event.signal}: payload fields must occur exactly once and "
             f"match {sorted(declared)!r}; received {list(event.fields)!r}"
         )
-    expected_layout = tuple(
-        (name, _source_field_type(field)) for name, field in source_fields
-    )
-    initializers = ", ".join(
-        f".{name} = {_literal(fields[name], c_type)}"
-        for name, c_type in expected_layout
-    )
-    emitted_layout = tuple(
-        (field.name, field.c_type) for field in schemas[0].fields
-    )
+    initializers: list[str] = []
+    expected_layout: list[tuple[str, str]] = []
+    for name, field in source_fields:
+        c_type, literal = _field_literal(program, field, fields[name])
+        initializers.append(f".{name} = {literal}")
+        expected_layout.append((name, c_type))
+    emitted_layout = [(f.name, f.c_type) for f in schema.fields]
     if emitted_layout != expected_layout:
         raise ValueError(
             f"payload ABI mismatch for {definition.qualified_name}: "
             f"source fields {expected_layout!r}, emitted {emitted_layout!r}"
         )
-    return f"""{c_type} payload = {{ {initializers} }};
+    return f"""{schema.name} payload = {{ {", ".join(initializers)} }};
         sc_event_t event;
         status = sc_event_init(&event, {event_id});
         if (status == SC_STATUS_OK)
@@ -137,11 +179,7 @@ def source(
         sysmlc.errors.UnsupportedConstructError: If effective source fields
             cannot be identified by distinct emitted names.
     """
-    (header,) = (
-        name.removeprefix("include/gen/")
-        for name in emit_files(program)
-        if name.startswith("include/gen/") and name.endswith(".h")
-    )
+    header = interface_of(program).include_path
     observations: list[str] = []
     context = {field.name: field.c_type for field in program.context.fields}
     for name, _ in scenario.attributes:
@@ -175,7 +213,7 @@ def source(
             if event.time_ms == time:
                 statements.append(
                     "    {\n        "
-                    + _dispatch(program, event, signals.get(event.signal))
+                    + _dispatch(program, event, signals[event.signal])
                     + "\n        if (report(status, &ctx)) return 1;\n    }"
                 )
                 command_times.append(time)

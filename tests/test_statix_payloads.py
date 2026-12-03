@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     import syside
+    from sysmlc.semantics.statemachine.signals import SignalCatalog
     from sysmlc_statix.program import CProgram
 
 pytestmark = [
@@ -109,11 +110,15 @@ def program(model_dir: Path) -> CProgram:
 
 
 @pytest.fixture(scope="module")
-def definition(model_dir: Path) -> syside.Definition:
+def catalog(model_dir: Path) -> SignalCatalog:
     from sysmlc.semantics.statemachine.signals import SignalCatalog
     from sysmlc.sysml.loading import load_model
 
-    catalog = SignalCatalog(load_model(model_dir), ["TypedHost::Machine"])
+    return SignalCatalog(load_model(model_dir), ["TypedHost::Machine"])
+
+
+@pytest.fixture(scope="module")
+def definition(catalog: SignalCatalog) -> syside.Definition:
     return catalog.definition_for(catalog.resolve_external("Sample"))
 
 
@@ -201,12 +206,13 @@ def test_empty_signal_and_equal_time_input_order(
     ],
 )
 def test_invalid_input_schema(
-    program: CProgram, definition: syside.Definition, event: Input, message: str
+    program: CProgram, catalog: SignalCatalog, event: Input, message: str
 ) -> None:
     from sysmlc_models._validation.statix_host import _dispatch
 
     with pytest.raises(ValueError, match=message):
-        _dispatch(program, event, definition)
+        name = "Reset" if event.signal == "Reset" else "Sample"
+        _dispatch(program, event, catalog.definition_for(name))
 
 
 @pytest.mark.parametrize(
@@ -242,12 +248,14 @@ def test_invalid_scalar_values(
         )
 
 
-def test_generated_signal_name_collision_is_rejected(program: CProgram) -> None:
+def test_generated_signal_name_collision_is_rejected(
+    program: CProgram, definition: syside.Definition
+) -> None:
     from sysmlc_models._validation.statix_host import _dispatch
 
     collision = replace(program, events=(*program.events, "sample"))
     with pytest.raises(ValueError, match="ambiguous Statix input"):
-        _dispatch(collision, _sample(0, 1, 0.5, True), None)
+        _dispatch(collision, _sample(0, 1, 0.5, True), definition)
 
 
 @pytest.mark.parametrize("value", [1.5, 2])

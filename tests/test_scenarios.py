@@ -62,13 +62,14 @@ def test_quake_showcase_admission_keeps_only_declared_exception() -> None:
     }
 
 
-def test_statix_admits_five_scalar_payload_showcases() -> None:
+def test_statix_admits_typed_payload_showcases() -> None:
     assert {
         scenario.name
         for scenario in SCENARIOS
         if any(event.fields for event in scenario.inputs)
         and supports(scenario, "statix")
     } == {
+        "vending-pay-and-select",
         "workcell-vibration-retry",
         "batch-reactor-overpressure",
         "charging-session-thermal-detour",
@@ -77,7 +78,7 @@ def test_statix_admits_five_scalar_payload_showcases() -> None:
     }
 
 
-def test_statix_admits_only_seven_original_showcase_parts() -> None:
+def test_statix_admits_original_showcase_parts() -> None:
     assert {
         scenario.name
         for scenario in SCENARIOS
@@ -88,9 +89,11 @@ def test_statix_admits_only_seven_original_showcase_parts() -> None:
         "thermostat-driverless-system",
         "traffic-light-testbench",
         "stopwatch-testbench",
+        "vending-machine-testbench",
         "microwave-testbench",
         "milling-workcell-testbench",
         "batch-reactor-testbench",
+        "charging-station-testbench",
         "level-crossing-testbench",
     }
 
