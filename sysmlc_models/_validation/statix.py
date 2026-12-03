@@ -51,17 +51,19 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
         return run_part(scenario, work_dir)
     model, paths = load(scenario)
     signals: dict[str, syside.Definition] = {}
-    if any(event.fields for event in scenario.inputs):
+    inputs = [e for e in scenario.inputs if e.time_ms <= scenario.horizon_ms]
+    if inputs:
         catalog = SignalCatalog(model, [scenario.element])
-        for event in scenario.inputs:
-            if event.time_ms <= scenario.horizon_ms:
-                channel = catalog.resolve_external(event.signal)
-                if catalog.definition_for(channel).name != event.signal:
-                    raise ValueError(
-                        "Statix host inputs require an unambiguous simple "
-                        f"signal name, received {event.signal!r}"
-                    )
-                signals[event.signal] = catalog.definition_for(channel)
+        for signal in dict.fromkeys(event.signal for event in inputs):
+            definition = catalog.definition_for(
+                catalog.resolve_external(signal)
+            )
+            if definition.name != signal:
+                raise ValueError(
+                    "Statix host inputs require an unambiguous simple "
+                    f"signal name, received {signal!r}"
+                )
+            signals[signal] = definition
     program = build_statix(model, scenario.element)
     host, command_times = source(program, scenario, signals)
     StatixBackend().write(program, OutputOptions(output_dir=work_dir))

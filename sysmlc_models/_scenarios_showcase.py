@@ -74,6 +74,20 @@ _STATION_CHARGE_PREFIX = (
     "bulk",
 )
 
+
+def _testbench_ticks(name: str, horizon: int) -> tuple[int, ...]:
+    """Include tester timeouts and plant deadlines through the horizon."""
+    if name == "vending-machine":
+        # Three successive 100 ms stimuli, then the 5 s reply timeout.
+        return (100, 200, 300, 5300)
+    if name == "charging-station":
+        # Plug at 200 ms, handshake for 300 + 400 ms, deny/grant at
+        # 1200/1600 ms. Charge phases (1 s), finishing (500 ms), auth
+        # retries (2 s) and the tester timeout (30 s) share this grid.
+        return tuple(range(100, horizon + 1, 100))
+    return tuple(range(10, horizon + 1, 10))
+
+
 SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
         "traffic-light-pedestrian",
@@ -171,7 +185,7 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             Input(200, "Coin", (("value", 2),)),
             Input(300, "Selection", (("product", "cola"),)),
         ),
-        backends=("rosetta", "quake"),
+        backends=("rosetta", "quake", "statix"),
     ),
     Scenario(
         "workcell-two-piece-batch",
@@ -449,13 +463,9 @@ SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
             element,
             horizon,
             (),
-            ticks_ms=()
-            if name in {"vending-machine", "charging-station"}
-            else tuple(range(10, horizon + 1, 10)),
+            ticks_ms=_testbench_ticks(name, horizon),
             kind="part",
-            backends=("rosetta", "quake")
-            if name in {"vending-machine", "charging-station"}
-            else ("rosetta", "quake", "statix"),
+            backends=("rosetta", "quake", "statix"),
             milestones=(Milestone("tb::done", 0, deadline),),
             forbidden_states=("tb::fail",),
         )
