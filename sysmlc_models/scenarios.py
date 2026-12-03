@@ -16,7 +16,9 @@ _FURUTA = Scenario(
     "FurutaPendulum::furutaSystem",
     16000,
     (),
-    backends=("quake", "rosetta"),
+    # PendulumSimulation integrates for 0.005 seconds on every timer firing.
+    ticks_ms=tuple(range(5, 16001, 5)),
+    backends=("quake", "rosetta", "statix"),
     kind="part",
     milestones=(
         Milestone("ctrl::stabilizing", 0, 15000),
@@ -122,6 +124,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         _FURUTA,
         name="furuta-declaration-order",
         model="showcase/furuta-pendulum/nondeterministic",
+        ticks_ms=(),
         backends=("rosetta",),
     ),
     Scenario(

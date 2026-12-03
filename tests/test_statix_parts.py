@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import os
+import re
+import shutil
 import subprocess
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import pytest
 
+from sysmlc_models.catalog import model_file
 from sysmlc_models.scenarios import SCENARIOS
 from sysmlc_models.validation import (
     Entry,
@@ -179,6 +182,44 @@ def test_showcase_missing_testbench_completion_fails(tmp_path: Path) -> None:
         validate_scenario(
             replace(original, horizon_ms=3499), "statix", tmp_path
         )
+
+
+def test_furuta_requires_bound_physics(tmp_path: Path) -> None:
+    from sysmlc.errors import UnsupportedConstructError
+
+    original = next(s for s in SCENARIOS if s.name == "furuta-closed-loop")
+    with pytest.raises(UnsupportedConstructError, match="no backing external"):
+        validate_scenario(replace(original, support=None), "statix", tmp_path)
+
+
+def test_furuta_monitor_detects_loss_during_hold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = next(s for s in SCENARIOS if s.name == "furuta-closed-loop")
+    assert original.support is not None
+    physics = model_file(original.support)
+    source = physics.with_suffix(".c")
+    # Disturb the applied torque only after the stabilizer takes control.
+    law = "return -1.0 * (th * SI1"
+    text = source.read_text()
+    assert text.count(law) == 1
+    (tmp_path / source.name).write_text(
+        text.replace(law, "return 10.0 - (th * SI1")
+    )
+    shutil.copytree(physics.parent / "statix", tmp_path / "statix")
+    monkeypatch.setattr(
+        "sysmlc_models._validation.statix_parts.model_file",
+        lambda _: tmp_path / physics.name,
+    )
+    with pytest.raises(AssertionError) as error:
+        validate_scenario(original, "statix", tmp_path / "run")
+    trace = str(error.value)
+    holding = re.search(r"^entry (\d+) mon::holding$", trace, re.MULTILINE)
+    failed = re.search(r"^entry (\d+) mon::fail$", trace, re.MULTILINE)
+    assert holding and failed
+    assert 0 < int(failed[1]) - int(holding[1]) < 5000
+    assert f"entry {failed[1]} ctrl::swingUp" in trace
+    assert f"status {failed[1]} SC_STATUS_CONSTRAINT_VIOLATED" in trace
 
 
 @pytest.mark.parametrize(

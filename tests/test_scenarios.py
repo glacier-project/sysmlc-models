@@ -62,6 +62,17 @@ def test_quake_showcase_admission_keeps_only_declared_exception() -> None:
     }
 
 
+def test_furuta_clock_and_target_scope() -> None:
+    closed_loop = next(s for s in SCENARIOS if s.name == "furuta-closed-loop")
+    assert set(closed_loop.backends) == {"quake", "rosetta", "statix"}
+    assert closed_loop.ticks_ms == tuple(
+        range(5, closed_loop.horizon_ms + 1, 5)
+    )
+    variant = next(s for s in SCENARIOS if s.name == "furuta-declaration-order")
+    assert variant.backends == ("rosetta",)
+    assert variant.ticks_ms == ()
+
+
 def test_statix_admits_typed_payload_showcases() -> None:
     assert {
         scenario.name
@@ -86,6 +97,7 @@ def test_statix_admits_original_showcase_parts() -> None:
         and scenario.model.startswith("showcase/")
         and supports(scenario, "statix")
     } == {
+        "furuta-closed-loop",
         "thermostat-driverless-system",
         "traffic-light-testbench",
         "stopwatch-testbench",
