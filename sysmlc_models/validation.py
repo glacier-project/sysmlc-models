@@ -320,8 +320,6 @@ def validate_scenario(
         raise ValueError("part scenarios use their model's built-in testbench")
     if scenario.kind == "state" and scenario.support is not None:
         raise ValueError("external support is configured for part scenarios")
-    if backend == "statix" and any(event.fields for event in scenario.inputs):
-        raise ValueError("Statix's host runner accepts payload-free inputs")
     module, arguments = _adapter(backend)
     adapter = importlib.import_module(f"sysmlc_models._validation.{module}")
     run = cast("Callable[..., Result]", adapter.run)

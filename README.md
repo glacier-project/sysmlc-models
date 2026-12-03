@@ -89,8 +89,21 @@ intermediate timer deadline needed by the run: a late tick fires a due timer
 at the posted time and starts subsequent durations there. The adapter posts
 the tick before inputs at the same time and preserves their declaration
 order; ticks and inputs beyond the horizon are ignored. Millisecond times
-need not fall on a sampling grid. Payload-bearing inputs remain unsupported
-by this runner.
+need not fall on a sampling grid. State inputs use Statix's emitted payload
+structs and native dispatch API. Boolean, Integer and Real fields must match
+the complete resolved source schema and its emitted field types and order;
+missing, duplicate, unknown and incompatible fields are rejected. Empty signals
+retain their native payload-free dispatch.
+Signal names must match the generated program exactly; qualified aliases,
+ambiguous generated names, enum and structured field values are not accepted.
+
+The locked Statix dependency admits all five scalar payload scenarios:
+workcell vibration, reactor overpressure, charging session, charging exhaustion
+and level-crossing fault/reset. Together with the other state scenarios and
+seven part systems, Statix runs 23 original showcase contracts. The temporary
+pin combines the instance entry hook, struct ownership checks and parallel
+escape fix; restore `main` once all three changes are merged there.
+Vending enum inputs remain outside this scalar subset.
 
 Statix part scenarios run the generated system API with an instance-aware
 entry observer, including initialization and routed deliveries. They require

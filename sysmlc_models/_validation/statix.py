@@ -8,14 +8,18 @@ import subprocess
 from typing import TYPE_CHECKING
 
 from sysmlc.backends.base import OutputOptions
+from sysmlc.semantics.statemachine.signals import SignalCatalog
 from sysmlc_statix.backend import StatixBackend
 from sysmlc_statix.builder import build_statix
 
 from sysmlc_models._validation import command, constraint_violation, load
+from sysmlc_models._validation.statix_host import source
 from sysmlc_models.validation import Entry, Result
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import syside
 
     from sysmlc_models.validation import Scalar, Scenario
 
@@ -36,7 +40,7 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
         Leaf/completion entries and requested final context values.
 
     Raises:
-        ValueError: If the model or configuration cannot be loaded.
+        ValueError: If the model, configuration or typed inputs are invalid.
         AssertionError: If compilation, execution or trace decoding fails.
         OSError: If a required native tool cannot be launched.
         subprocess.TimeoutExpired: If a command exceeds its safety limit.
@@ -46,35 +50,42 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
 
         return run_part(scenario, work_dir)
     model, paths = load(scenario)
+    signals: dict[str, syside.Definition] = {}
+    if any(event.fields for event in scenario.inputs):
+        catalog = SignalCatalog(model, [scenario.element])
+        for event in scenario.inputs:
+            if event.time_ms <= scenario.horizon_ms:
+                channel = catalog.resolve_external(event.signal)
+                if catalog.definition_for(channel).name != event.signal:
+                    raise ValueError(
+                        "Statix host inputs require an unambiguous simple "
+                        f"signal name, received {event.signal!r}"
+                    )
+                signals[event.signal] = catalog.definition_for(channel)
     program = build_statix(model, scenario.element)
+    host, command_times = source(program, scenario, signals)
     StatixBackend().write(program, OutputOptions(output_dir=work_dir))
+    (work_dir / "scenario_runner.c").write_text(host)
+    with (work_dir / "CMakeLists.txt").open("a") as output:
+        output.write(
+            "\nadd_executable(scenario_runner scenario_runner.c)\n"
+            "target_link_libraries(scenario_runner statix_statecharts)\n"
+        )
     build = work_dir / "build"
     command(["cmake", "-S", str(work_dir), "-B", str(build)], work_dir)
-    command(["cmake", "--build", str(build)], work_dir)
-    times = sorted(
-        {scenario.horizon_ms, *scenario.ticks_ms}
-        | {event.time_ms for event in scenario.inputs}
+    command(
+        ["cmake", "--build", str(build), "--target", "scenario_runner"],
+        work_dir,
     )
-    arguments: list[str] = []
-    command_times = [0]
-    for time_ms in times:
-        if time_ms > scenario.horizon_ms:
-            break
-        if program.has_timer:
-            arguments.extend(("--tick", str(time_ms)))
-            command_times.append(time_ms)
-        for event in scenario.inputs:
-            if event.time_ms == time_ms:
-                arguments.append(event.signal)
-                command_times.append(time_ms)
     process = subprocess.run(
-        [str(build / f"{program.prefix}_runner"), *arguments],
+        [str(build / "scenario_runner")],
         cwd=work_dir,
         capture_output=True,
         text=True,
         timeout=120,
     )
     output = process.stdout
+    (work_dir / "scenario.log").write_text(output + process.stderr)
     entries: list[Entry] = []
     pending: list[str] = []
     statuses: list[str] = []
@@ -133,5 +144,11 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
     for name, _ in scenario.attributes:
         match = re.search(rf"\bctx\.{re.escape(name)}=(\S+)", statuses[-1])
         assert match is not None, f"missing context value {name}: {output}"
-        attributes.append((name, json.loads(match[1])))
+        value = json.loads(match[1])
+        field = next(
+            field for field in program.context.fields if field.name == name
+        )
+        attributes.append(
+            (name, float(value) if field.c_type == "double" else value)
+        )
     return Result(tuple(entries), tuple(attributes), failure)
