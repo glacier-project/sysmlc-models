@@ -72,6 +72,36 @@ package NativeCalculations {
         state passed;
     }
 
+    state def RootMachine {
+        in attribute inputValue : Integer default 7;
+        attribute initialResult : Integer := affine(inputValue);
+        attribute doubledResult : Integer := twice(initialResult);
+        assert constraint ordered { initialResult < doubledResult }
+        attribute constantResult : Integer = factorial(4);
+        attribute operand : Integer := 3;
+        attribute entryResult : Integer := 0;
+        attribute exitResult : Integer := 0;
+        attribute namedResult : Integer := 0;
+        attribute effectResult : Integer := 0;
+        calc current : affine { in x = operand; return y; }
+        entry; then setup;
+        state setup {
+            entry assign entryResult := affine(inputValue);
+            do assign operand := 5;
+            exit assign exitResult := current.y;
+        }
+        transition first setup accept after twice(operand) [s]
+            if choose(true, operand) == 11
+            do assign namedResult := digits(y = 2, x = operand) then waiting;
+        state waiting { entry assign operand := 8; }
+        transition first waiting accept at moment(5)
+            if affine(operand) == 17 then checking;
+        state checking;
+        transition first checking accept when passes(operand - 8)
+            do assign effectResult := choose(true, operand) then passed;
+        state passed;
+    }
+
     item def Sample { attribute number : Integer; }
     calc def safe {
         in x : Integer;
