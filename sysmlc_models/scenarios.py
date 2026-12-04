@@ -4,7 +4,13 @@ from dataclasses import replace
 
 from sysmlc_models._scenarios_showcase import SHOWCASE_SCENARIOS
 from sysmlc_models._scenarios_state import STATE_SCENARIOS
-from sysmlc_models.validation import Entry, Input, Milestone, Scenario
+from sysmlc_models.validation import (
+    ConstraintViolation,
+    Entry,
+    Input,
+    Milestone,
+    Scenario,
+)
 
 _MICROWAVE_REGIONS = (
     ("cooking::heating::heater", "cooking::heating::turntable"),
@@ -30,6 +36,52 @@ _FURUTA = Scenario(
 )
 
 SCENARIOS: tuple[Scenario, ...] = (
+    Scenario(
+        "native-calculations",
+        "sm-examples/native-calculations",
+        "NativeCalculations::Machine",
+        16000,
+        (
+            Entry(0, "setup"),
+            Entry(1000, "waiting"),
+            Entry(11000, "reached"),
+            Entry(15000, "checking"),
+            Entry(15000, "passed"),
+        ),
+        ticks_ms=(1000, 7000, 10999, 11000, 14999, 15000),
+        attributes=(
+            ("initialResult", 15),
+            ("span", 14.0),
+            ("entryResult", 15),
+            ("exitResult", 17),
+            ("effectResult", 17),
+            ("namedResult", 72),
+            ("activationResult", 18),
+            ("constantResult", 24),
+        ),
+        backends=("quake", "rosetta"),
+    ),
+    Scenario(
+        "calculation-payload",
+        "sm-examples/native-calculations",
+        "NativeCalculations::Payload",
+        1000,
+        (Entry(0, "idle"), Entry(0, "armed"), Entry(0, "passed")),
+        attributes=(("result", 89), ("ratio", 10.0)),
+        backends=("quake", "rosetta"),
+    ),
+    Scenario(
+        "calculated-invariant",
+        "sm-examples/native-calculations",
+        "NativeCalculations::Checked",
+        2000,
+        (),
+        ticks_ms=(1000,),
+        failure=ConstraintViolation(
+            "belowLimit", "NativeCalculations::Checked"
+        ),
+        backends=("quake", "rosetta"),
+    ),
     Scenario(
         "eventless-chain",
         "sm-examples/sm01-helloworld",

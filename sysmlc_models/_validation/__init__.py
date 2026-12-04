@@ -63,7 +63,9 @@ def load(scenario: Scenario) -> tuple[syside.Model, set[str]]:
         return model, set()
     configure_model(model, scenario.element, dict(scenario.overrides))
     observer = _LeafPaths()
-    StateMachineDriver(model).run(scenario.element, observer)
+    StateMachineDriver(model).run(
+        scenario.element, observer, materialize_values=False
+    )
     return model, observer.paths
 
 
