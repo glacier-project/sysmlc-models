@@ -66,7 +66,9 @@ def run_part(scenario: Scenario, work_dir: Path) -> Result:
     known: set[str] = set()
     for instance in system.instances:
         observer = _LeafPaths()
-        StateMachineDriver(model).run(instance.program.qualified_name, observer)
+        StateMachineDriver(model).run(
+            instance.program.qualified_name, observer, materialize_values=False
+        )
         paths.update(
             f"{instance.usage_name}::{path}" for path in observer.paths
         )
