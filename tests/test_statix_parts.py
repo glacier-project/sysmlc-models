@@ -111,6 +111,32 @@ def _repeated(horizon: int = 300) -> Scenario:
     )
 
 
+def test_nested_default_is_observed_in_each_part(tmp_path: Path) -> None:
+    model = tmp_path / "model"
+    model.mkdir()
+    (model / "parts.sysml").write_text(
+        """
+        package P {
+            state def M {
+                entry; then group;
+                state group { state zulu; state alpha; }
+            }
+            part def A { exhibit state : M; }
+            part sys { part a : A; part b : A; }
+        }
+        """
+    )
+    scenario = Scenario(
+        "nested-default",
+        str(model),
+        "P::sys",
+        0,
+        (Entry(0, "a::group::zulu"), Entry(0, "b::group::zulu")),
+        kind="part",
+    )
+    validate_scenario(scenario, "statix", tmp_path / "run")
+
+
 @pytest.mark.parametrize("horizon", [99, 100, 101, 299, 300, 301])
 def test_repeated_types_init_routing_and_timer_cutoffs(
     repeated_model: Path, horizon: int, tmp_path: Path
