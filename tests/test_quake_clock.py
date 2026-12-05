@@ -71,7 +71,8 @@ def test_chained_timer_horizon(horizon: int, tmp_path: Path) -> None:
 def test_input_before_at_and_after_timer(
     stop_ms: int, elapsed: int, tmp_path: Path
 ) -> None:
-    # Sismic dispatches due internal events before external inputs.
+    # The timer is declared before StopCmd and wins their genuine tie.
+    # StopCmd cannot target the fresh running activation after self-reentry.
     entries = (Entry(0, "stopped"), Entry(100, "running"))
     if elapsed:
         entries += (Entry(1100, "running"),)
@@ -80,7 +81,8 @@ def test_input_before_at_and_after_timer(
         horizon_ms=1200,
         ticks_ms=(),
         inputs=(Input(100, "StartCmd"), Input(stop_ms, "StopCmd")),
-        entries=(*entries, Entry(stop_ms, "stopped")),
+        entries=entries
+        + (() if stop_ms == 1100 else (Entry(stop_ms, "stopped"),)),
         attributes=(("elapsed", elapsed),),
     )
     validate_scenario(scenario, "quake", tmp_path)
@@ -129,8 +131,9 @@ def test_explicit_ticks_and_horizon_observe_clock_guards(
     tmp_path: Path,
 ) -> None:
     from sismic.model import BasicState, CompoundState, Statechart, Transition
+    from sysmlc_quake.runtime_metadata import runtime_preamble
 
-    chart = Statechart("clock observation")
+    chart = Statechart("clock observation", preamble=runtime_preamble())
     chart.add_state(CompoundState("root", initial="idle"), None)
     chart.add_state(
         BasicState(
@@ -158,8 +161,9 @@ def test_delayed_payload_keeps_reserved_field_names(
 ) -> None:
     from sismic.model import BasicState, CompoundState, Statechart, Transition
     from sysmlc_quake.codegen import PAYLOAD_DATA_KEY
+    from sysmlc_quake.runtime_metadata import runtime_preamble
 
-    chart = Statechart("payload envelope")
+    chart = Statechart("payload envelope", preamble=runtime_preamble())
     chart.add_state(CompoundState("root", initial="idle"), None)
     chart.add_state(BasicState("idle"), "root")
     chart.add_state(BasicState("observed"), "root")
@@ -193,8 +197,9 @@ def test_macrostep_cap_rejects_nonterminating_execution(
     kind: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     from sismic.model import BasicState, CompoundState, Statechart, Transition
+    from sysmlc_quake.runtime_metadata import runtime_preamble
 
-    chart = Statechart("unbounded loop")
+    chart = Statechart("unbounded loop", preamble=runtime_preamble())
     chart.add_state(CompoundState("root", initial="idle"), None)
     chart.add_state(
         BasicState(
@@ -229,8 +234,11 @@ def test_scheduler_preserves_later_and_submillisecond_deadlines(
     tmp_path: Path,
 ) -> None:
     from sismic.model import BasicState, CompoundState, Statechart, Transition
+    from sysmlc_quake.runtime_metadata import runtime_preamble
 
-    chart = Statechart("precise deadline", preamble="sampled = -1")
+    chart = Statechart(
+        "precise deadline", preamble=runtime_preamble() + "\n" + "sampled = -1"
+    )
     chart.add_state(CompoundState("root", initial="idle"), None)
     chart.add_state(
         BasicState("idle", on_entry=f"send('due', delay={delay!r})"), "root"
