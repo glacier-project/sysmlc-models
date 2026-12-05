@@ -542,7 +542,7 @@ wheels = [
 [[package]]
 name = "sysmlc"
 version = "0.0.0"
-source = { git = "https://github.com/glacier-project/sysmlc-core?branch=main#f308bf0ff864316e352de398a9b520a756e44af7" }
+source = { git = "https://github.com/glacier-project/sysmlc-core?branch=main#e64a4a0cf95eb1ad2b217d0ac8c65ce37dc860f0" }
 dependencies = [
     { name = "pyyaml" },
     { name = "syside" },
@@ -611,7 +611,7 @@ provides-extras = ["compiler", "validation-quake", "validation-rosetta", "valida
 [[package]]
 name = "sysmlc-quake"
 version = "0.0.0"
-source = { git = "https://github.com/glacier-project/sysmlc-quake?branch=main#406f0320fc704635339eb4c27f9a6f269489b62d" }
+source = { git = "https://github.com/glacier-project/sysmlc-quake?branch=main#6e527857c1f967e5a7286714641af44e72a00e46" }
 dependencies = [
     { name = "sismic" },
     { name = "syside" },
@@ -630,7 +630,7 @@ dependencies = [
 [[package]]
 name = "sysmlc-statix"
 version = "0.0.0"
-source = { git = "https://github.com/glacier-project/sysmlc-statix?branch=main#2995c4a3f9d2588525badfe7d5373a2557f56037" }
+source = { git = "https://github.com/glacier-project/sysmlc-statix?branch=main#36db4ee7559f06900e6a65ed1a55935799653eeb" }
 dependencies = [
     { name = "jinja2" },
     { name = "syside" },
