@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 from sismic.clock import SimulatedClock
 from sismic.exceptions import InvariantError
-from sismic.interpreter import Interpreter
 from sismic.model import Event
 from sysmlc.sysml.foreign_artifact.base import ForeignArtifact
 from sysmlc.sysml.loading import load_model
@@ -17,6 +16,7 @@ from sysmlc_quake import payload_event
 from sysmlc_quake.builder import build_statechart_artifact
 from sysmlc_quake.coordinator import StopReason, run_to_quiescence
 from sysmlc_quake.runner import run_part_system
+from sysmlc_quake.runtime import Interpreter
 
 from sysmlc_models._validation import constraint_violation, load
 from sysmlc_models.catalog import model_file, model_path
