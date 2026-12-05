@@ -46,6 +46,15 @@ class _LeafPaths:
         return self.paths
 
 
+def leaf_paths(model: syside.Model, state_def_qn: str) -> set[str]:
+    """Collect leaf and completion paths from one state definition."""
+    observer = _LeafPaths()
+    StateMachineDriver(model).run(
+        state_def_qn, observer, materialize_values=False
+    )
+    return observer.paths
+
+
 def load(scenario: Scenario) -> tuple[syside.Model, set[str]]:
     """Load configured sources and derive observed paths from neutral facts.
 
@@ -62,11 +71,7 @@ def load(scenario: Scenario) -> tuple[syside.Model, set[str]]:
     if scenario.kind == "part":
         return model, set()
     configure_model(model, scenario.element, dict(scenario.overrides))
-    observer = _LeafPaths()
-    StateMachineDriver(model).run(
-        scenario.element, observer, materialize_values=False
-    )
-    return model, observer.paths
+    return model, leaf_paths(model, scenario.element)
 
 
 def command(

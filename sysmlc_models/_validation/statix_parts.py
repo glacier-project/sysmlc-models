@@ -7,12 +7,11 @@ import re
 from typing import TYPE_CHECKING
 
 from sysmlc.backends.base import OutputOptions
-from sysmlc.semantics.statemachine.driver import StateMachineDriver
 from sysmlc.sysml.foreign_artifact.base import ForeignArtifact
 from sysmlc_statix.backend import StatixBackend
 from sysmlc_statix.serialize import emit_project_files
 
-from sysmlc_models._validation import _LeafPaths, command, load
+from sysmlc_models._validation import command, leaf_paths, load
 from sysmlc_models.catalog import model_file
 from sysmlc_models.validation import Entry, Result
 
@@ -64,13 +63,14 @@ def run_part(scenario: Scenario, work_dir: Path) -> Result:
     assert system is not None, "part builder returned no system"
     paths: set[str] = set()
     known: set[str] = set()
+    paths_by_definition = {
+        program.qualified_name: leaf_paths(model, program.qualified_name)
+        for program in project.programs
+    }
     for instance in system.instances:
-        observer = _LeafPaths()
-        StateMachineDriver(model).run(
-            instance.program.qualified_name, observer, materialize_values=False
-        )
         paths.update(
-            f"{instance.usage_name}::{path}" for path in observer.paths
+            f"{instance.usage_name}::{path}"
+            for path in paths_by_definition[instance.program.qualified_name]
         )
         known.update(
             f"{instance.usage_name}::{state.name}"
