@@ -330,10 +330,11 @@ def validate_scenario(
 
 
 def validate_quake_initialization(model_name: str) -> None:
-    """Verify initial quiescence for every state definition in one model.
+    """Verify initial quiescence and expected Quake build diagnostics.
 
     This complements the behavioral contracts with the corpus-wide check
     that generated guards, actions and invariants can evaluate on startup.
+    The SM08 cross-entry fixture must report its conflicting initial child.
 
     Args:
         model_name: Bundled catalog path of one model directory.
@@ -342,7 +343,8 @@ def validate_quake_initialization(model_name: str) -> None:
         ValueError: If the sources or state semantics are invalid.
         ImportError: If Quake and its compiler dependencies are not installed.
         sismic.exceptions.SismicError: If generated expressions cannot run.
-        AssertionError: If initialization exhausts the macrostep safety limit.
+        AssertionError: If the expected rejection is missing or differs, or
+            initialization exhausts the macrostep safety limit.
     """
     from sysmlc_models._validation.quake import check_initialization
 

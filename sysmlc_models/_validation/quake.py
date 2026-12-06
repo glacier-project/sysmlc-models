@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from sismic.clock import SimulatedClock
 from sismic.exceptions import InvariantError
 from sismic.model import Event
+from sysmlc.errors import UnsupportedConstructError
 from sysmlc.sysml.foreign_artifact.base import ForeignArtifact
 from sysmlc.sysml.loading import load_model
 from sysmlc.sysml.queries import state_definitions
@@ -152,7 +153,7 @@ def run(scenario: Scenario, work_dir: Path) -> Result:
 
 
 def check_initialization(model_name: str) -> None:
-    """Verify that every state definition initializes without runtime errors.
+    """Verify startup for accepted machines and the SM08 build diagnostic.
 
     Args:
         model_name: Bundled catalog path of one model directory.
@@ -160,11 +161,26 @@ def check_initialization(model_name: str) -> None:
     Raises:
         ValueError: If the sources or state semantics are invalid.
         sismic.exceptions.SismicError: If generated expressions cannot run.
-        AssertionError: If initialization exhausts the macrostep safety limit.
+        AssertionError: If SM08 accepts the conflicting deep entry, reports
+            a different diagnostic, or startup exhausts the macrostep limit.
     """
-    model = load_model(model_path(model_name))
-    for state in state_definitions(model):
-        name = str(state.qualified_name)
+    directory = model_path(model_name)
+    model = load_model(directory)
+    names = [str(state.qualified_name) for state in state_definitions(model)]
+    if directory == model_path("sm-examples/sm08-nested-composite"):
+        rejected = "SM08::MachineCrossIn"
+        names.remove(rejected)
+        try:
+            build_statechart_artifact(model, rejected)
+        except UnsupportedConstructError as error:
+            assert str(error) == (
+                "transition 'idle' -> 'running::hot' enters a composite "
+                "state from outside (deep entry): 'running' declares initial "
+                "child 'warming', but the target requires child 'hot'."
+            ), str(error)
+        else:
+            raise AssertionError(f"{rejected}: expected a deep-entry rejection")
+    for name in names:
         artifact = build_statechart_artifact(model, name)
         if artifact.types_module is not None:
             artifact.types_module.install()
