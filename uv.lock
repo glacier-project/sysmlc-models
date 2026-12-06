@@ -611,7 +611,7 @@ provides-extras = ["compiler", "validation-quake", "validation-rosetta", "valida
 [[package]]
 name = "sysmlc-quake"
 version = "0.0.0"
-source = { git = "https://github.com/glacier-project/sysmlc-quake?branch=main#6e527857c1f967e5a7286714641af44e72a00e46" }
+source = { git = "https://github.com/glacier-project/sysmlc-quake?branch=main#e1b3917d615e15fa24304ca3153b772379f63a90" }
 dependencies = [
     { name = "sismic" },
     { name = "syside" },
