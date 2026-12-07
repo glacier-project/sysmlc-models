@@ -19,7 +19,7 @@ _MODE = re.compile(r"^\s*(?:initial )?mode (\w+) \{")
 _REACTION = re.compile(r"^(\s*)reaction\((.*?)\)")
 
 
-def _inject(source: str) -> str:
+def instrument(source: str) -> str:
     """Record each non-entry reaction with its runtime instance and tag."""
     output: list[str] = []
     reactor, mode = "main", "(rl)"
@@ -44,7 +44,7 @@ def _inject(source: str) -> str:
 
 
 def check(model_name: str, work_dir: Path) -> None:
-    """Compile and run one showcase part and reject trigger collisions.
+    """Execute the showcase and reject trigger collisions.
 
     Args:
         model_name: Bundled catalog path of one showcase model directory.
@@ -56,6 +56,19 @@ def check(model_name: str, work_dir: Path) -> None:
         subprocess.TimeoutExpired: If compilation or execution times out.
     """
     from sysmlc_models._validation import command
+    from sysmlc_models.scenarios import SCENARIOS
+
+    scenarios = [s for s in SCENARIOS if s.model == model_name]
+    if scenarios and all(s.kind == "state" for s in scenarios):
+        from sysmlc_models._validation.rosetta import run
+        from sysmlc_models.validation import assert_result
+
+        for scenario in scenarios:
+            case_dir = work_dir / scenario.name
+            case_dir.mkdir(parents=True, exist_ok=True)
+            result = run(scenario, case_dir, check_state_triggers=True)
+            assert_result(scenario, result)
+        return
 
     directory = model_path(model_name)
     src = work_dir / "src"
@@ -89,7 +102,7 @@ def check(model_name: str, work_dir: Path) -> None:
     source = sources[0].read_text()
     main = src / "Main.lf"
     sources[0].rename(main)
-    main.write_text(_inject(source))
+    main.write_text(instrument(source))
     command(["lfc", str(main)], work_dir, timeout=600)
     process = subprocess.run(
         [str(work_dir / "bin" / "Main")],
@@ -100,8 +113,13 @@ def check(model_name: str, work_dir: Path) -> None:
         env={**os.environ, "PYTHONPATH": str(src)},
     )
     assert process.returncode == 0, process.stdout + process.stderr
+    check_triggers(model_name, process.stdout)
+
+
+def check_triggers(model_name: str, stdout: str) -> None:
+    """Check instrumented LF output for simultaneous transition triggers."""
     fires: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
-    for line in process.stdout.splitlines():
+    for line in stdout.splitlines():
         if line.startswith("FIRE|"):
             head, _, tag = line.partition(" @ ")
             _, reactor, mode, trigger, instance = head.split("|", 4)

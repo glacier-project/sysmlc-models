@@ -21,7 +21,12 @@ from sysmlc_rosetta.serialize import to_lf
 from sysmlc_rosetta.targets import TARGETS, CTarget, PythonTarget, UcTarget
 from sysmlc_rosetta.targets.uc import cmake_lists
 
-from sysmlc_models._validation import command, constraint_violation, load
+from sysmlc_models._validation import (
+    command,
+    constraint_violation,
+    inertness,
+    load,
+)
 from sysmlc_models.catalog import model_file
 from sysmlc_models.validation import ConstraintViolation, Entry, Result
 
@@ -62,12 +67,19 @@ def _observe_modes(reactor: Reactor, scope: str, target: LfTarget) -> Reactor:
     return replace(reactor, modes=tuple(modes))
 
 
-def run(scenario: Scenario, work_dir: Path, target: str = "python") -> Result:
+def run(
+    scenario: Scenario,
+    work_dir: Path,
+    target: str = "python",
+    *,
+    check_state_triggers: bool = False,
+) -> Result:
     """Compile a generated LF machine and observe its logical-time entries.
 
     Args:
         scenario: The model execution contract to verify.
         work_dir: Directory containing the generated project.
+        check_state_triggers: Check trigger collisions in standalone LF/Python.
         target: The LF target language, a key of
             :data:`~sysmlc_rosetta.targets.TARGETS`.
 
@@ -172,7 +184,10 @@ def run(scenario: Scenario, work_dir: Path, target: str = "python") -> Result:
         harness.write_text(to_lf(program))
     else:
         machine = f"{name}.{lang.extension}"
-        (src / machine).write_text(to_lf(program))
+        source = to_lf(program)
+        if check_state_triggers:
+            source = inertness.instrument(source)
+        (src / machine).write_text(source)
         lines = (
             *lang.header(options),
             f'import {name} from "{machine}"',
@@ -191,6 +206,8 @@ def run(scenario: Scenario, work_dir: Path, target: str = "python") -> Result:
         text=True,
         timeout=120,
     )
+    if check_state_triggers and process.returncode == 0:
+        inertness.check_triggers(scenario.model, process.stdout)
     failure = (
         _failure(program, process.stdout + process.stderr)
         if process.returncode != 0
