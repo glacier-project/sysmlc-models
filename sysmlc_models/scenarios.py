@@ -200,7 +200,7 @@ SCENARIOS: tuple[Scenario, ...] = (
         name="furuta-declaration-order",
         model="showcase/furuta-pendulum/nondeterministic",
         ticks_ms=(),
-        backends=("rosetta",),
+        backends=("quake", "rosetta"),
     ),
     Scenario(
         "microwave-door-interrupt",

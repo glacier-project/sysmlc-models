@@ -54,12 +54,10 @@ def test_scenario_catalog_has_unique_names_and_valid_times() -> None:
         assert all(0 <= time <= scenario.horizon_ms for time in times)
 
 
-def test_quake_showcase_admission_keeps_only_declared_exception() -> None:
+def test_quake_admits_all_showcases() -> None:
     showcases = [s for s in SCENARIOS if s.model.startswith("showcase/")]
     assert showcases
-    assert {s.name for s in showcases if not supports(s, "quake")} == {
-        "furuta-declaration-order"
-    }
+    assert all(supports(s, "quake") for s in showcases)
 
 
 def test_furuta_clock_and_target_scope() -> None:
@@ -69,7 +67,7 @@ def test_furuta_clock_and_target_scope() -> None:
         range(5, closed_loop.horizon_ms + 1, 5)
     )
     variant = next(s for s in SCENARIOS if s.name == "furuta-declaration-order")
-    assert variant.backends == ("rosetta",)
+    assert set(variant.backends) == {"quake", "rosetta"}
     assert variant.ticks_ms == ()
 
 
