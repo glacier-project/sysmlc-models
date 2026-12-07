@@ -90,6 +90,26 @@ def _testbench_ticks(name: str, horizon: int) -> tuple[int, ...]:
 
 SHOWCASE_SCENARIOS: tuple[Scenario, ...] = (
     Scenario(
+        "curing-oven-cycle",
+        "showcase/curing-oven",
+        "OvenFigure::CuringOven",
+        3,
+        (
+            Entry(0, "operating::loading"),
+            Entry(1, "operating::loaded"),
+            Entry(2, "cure::heater::heating"),
+            Entry(2, "cure::heater::done"),
+            Entry(2, "cure::fan::venting"),
+            Entry(2, "cure::fan::done"),
+            Entry(2, "done"),
+        ),
+        inputs=(Input(1, "DoorOpen"), Input(2, "Start")),
+        attributes=(("mins", 21),),
+        backends=("quake", "rosetta"),
+        concurrent_entries=True,
+        parallel_regions=(("cure::heater", "cure::fan"),),
+    ),
+    Scenario(
         "traffic-light-pedestrian",
         "showcase/traffic-light",
         "TrafficLight::TrafficLightBehavior",
